@@ -68,7 +68,7 @@ urls
 
 ### API Response
 
-![API Demo](docs/api-demo.png)
+![API Demo](docs/api_demo.png)
 
 ### Database
 
