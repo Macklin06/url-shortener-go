@@ -64,6 +64,16 @@ urls
 - clicks
 - created_at
 
+## Demo
+
+### API Response
+
+![API Demo](docs/api-demo.png)
+
+### Database
+
+![Database](docs/database.png)
+
 ## Future Improvements
 
 - Redis caching
