@@ -3,7 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/rand"
+
+	// "math/rand"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -12,8 +13,8 @@ import (
 )
 
 type URL struct {
-	ID          uint `gorm:"primaryKey"`
-	ShortID     string
+	ID          uint   `gorm:"primaryKey"`
+	ShortID     string `gorm:"uniqueIndex"`
 	OriginalURL string
 	Clicks      int
 	CreatedAt   time.Time
@@ -43,30 +44,55 @@ type URLRequest struct {
 	URL string `json:"url" binding:"required,url"`
 }
 
-const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+const base62Chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-func GenerateShortID() string {
-	id := ""
-	for i := 0; i < 6; i++ {
-		randomNum := rand.Intn(len(charset))
-		char := charset[randomNum]
-		id += string(char)
+func EncodeBase62(num uint) string {
+	if num == 0 {
+		return "0"
 	}
-	return id
+	var encoded []byte
+
+	for num > 0 {
+		remainder := num % 62
+
+		encoded = append(encoded, base62Chars[remainder])
+
+		num = num / 62
+	}
+
+	//reverse
+
+	for i, j := 0, len(encoded)-1; i < j; i, j = i+1, j-1 {
+		encoded[i], encoded[j] = encoded[j], encoded[i]
+	}
+
+	return string(encoded)
 }
 
-func GenerateUniqueShortID() string {
-	for {
-		id := GenerateShortID()
+// const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-		var existing URL
-		result := DB.Where("short_id = ?", id).First(&existing)
+// func GenerateShortID() string {
+// 	id := ""
+// 	for i := 0; i < 6; i++ {
+// 		randomNum := rand.Intn(len(charset))
+// 		char := charset[randomNum]
+// 		id += string(char)
+// 	}
+// 	return id
+// }
 
-		if result.Error == gorm.ErrRecordNotFound {
-			return id
-		}
-	}
-}
+// func GenerateUniqueShortID() string {
+// 	for {
+// 		id := GenerateShortID()
+
+// 		var existing URL
+// 		result := DB.Where("short_id = ?", id).First(&existing)
+
+// 		if result.Error == gorm.ErrRecordNotFound {
+// 			return id
+// 		}
+// 	}
+// }
 
 func shortenURL(c *gin.Context) {
 	var req URLRequest
@@ -77,15 +103,22 @@ func shortenURL(c *gin.Context) {
 		})
 		return
 	}
-	shortID := GenerateUniqueShortID()
+	// shortID := GenerateUniqueShortID()
 	newURL := URL{
-		ShortID:     shortID,
 		OriginalURL: req.URL,
 	}
 	result := DB.Create(&newURL)
 	if result.Error != nil {
 		c.JSON(500, gin.H{
 			"message": "Internal Server Error",
+		})
+		return
+	}
+	shortID := EncodeBase62(newURL.ID)
+	err = DB.Model(&newURL).Update("short_id", shortID).Error
+	if err != nil {
+		c.JSON(500, gin.H{
+			"message": "Failed to update ShortID",
 		})
 		return
 	}
